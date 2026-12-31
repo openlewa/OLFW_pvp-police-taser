@@ -1,6 +1,9 @@
 local taserHash = joaat('WEAPON_STUNGUN')
 local pistolHash = joaat('WEAPON_PISTOL')
 local switched = {}
+local firstHitDone = false
+local currentMultiplier = 0.0
+local chaseActive = false
 
 local function playerIsOnFoot()
     return not IsPedInAnyVehicle(PlayerPedId(), false)
@@ -13,6 +16,22 @@ end
 
 local function isCop(ped)
     return DoesEntityExist(ped) and not IsPedAPlayer(ped) and not IsEntityDead(ped) and GetPedType(ped) == 6
+end
+
+local function laterHitMultiplier()
+    local rolled = math.random(Config.MinLaterDamage, Config.MaxLaterDamage)
+    local baseDamage = GetWeaponDamage(taserHash)
+    if not baseDamage or baseDamage <= 0 then
+        return 1.0
+    end
+    return rolled / baseDamage
+end
+
+local function resetTaserDamage()
+    firstHitDone = false
+    currentMultiplier = 0.0
+    chaseActive = false
+    SetWeaponDamageModifier(taserHash, 1.0)
 end
 
 local function equipTaser(cop, playerPed)
@@ -64,4 +83,39 @@ CreateThread(function()
             Wait(1000)
         end
     end
+end)
+
+CreateThread(function()
+    while true do
+        local stars = GetPlayerWantedLevel(PlayerId())
+
+        if stars <= 0 or not shouldUseTaser() then
+            if chaseActive or firstHitDone or currentMultiplier ~= 0.0 then
+                resetTaserDamage()
+            end
+            Wait(200)
+        else
+            local playerPed = PlayerPedId()
+            if not chaseActive then
+                ClearPedLastWeaponDamage(playerPed)
+            end
+            chaseActive = true
+            if not firstHitDone then
+                currentMultiplier = 0.0
+            end
+            SetWeaponDamageModifierThisFrame(taserHash, currentMultiplier)
+
+            if HasPedBeenDamagedByWeapon(playerPed, taserHash, 0) then
+                ClearPedLastWeaponDamage(playerPed)
+                firstHitDone = true
+                currentMultiplier = laterHitMultiplier()
+            end
+            Wait(0)
+        end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    SetWeaponDamageModifier(taserHash, 1.0)
 end)
