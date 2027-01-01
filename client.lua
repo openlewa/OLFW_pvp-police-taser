@@ -19,7 +19,8 @@ local function isCop(ped)
 end
 
 local function laterHitMultiplier()
-    local rolled = math.random(Config.MinLaterDamage, Config.MaxLaterDamage)
+    -- math.random braucht ganzzahlige Grenzen (Lua 5.4/5.5): Nachkommastellen abschneiden
+    local rolled = math.random(math.floor(Config.MinLaterDamage), math.floor(Config.MaxLaterDamage))
     local baseDamage = GetWeaponDamage(taserHash)
     if not baseDamage or baseDamage <= 0 then
         return 1.0
